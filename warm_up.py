@@ -20,7 +20,7 @@ for i in range(50):  # chunking makes it run faster
 
         # check how many are within the circle
         in_circle = (points_x**2 + points_y**2) <= 1
-        pi_estimate = 4*np.count_nonzero(in_circle)/n
+        pi_estimate = 4 * np.count_nonzero(in_circle) / n
         _ = np.append(_, pi_estimate)
     pi_estimates.append(pl.Series(_))
 
@@ -34,7 +34,7 @@ pi_estimates.describe()
 bins_n = 100
 hist_ = pi_estimates.hist(bin_count=bins_n, include_breakpoint=True)
 # find start edge
-start_edge = 2*hist_[0, "breakpoint"] - hist_[1, "breakpoint"]
+start_edge = 2 * hist_[0, "breakpoint"] - hist_[1, "breakpoint"]
 breakpoints, _, counts = hist_
 breakpoints = pl.Series([start_edge]).append(breakpoints)
 
@@ -63,12 +63,12 @@ plt.show()
 # %%
 # turn cumulative sum into cdf and 'differentiate'
 dx = values.diff()[1:]
-dy = (frequencies.cum_sum()/N).diff()[1:]
+dy = (frequencies.cum_sum() / N).diff()[1:]
 print(dx)
 print(dy)
-pdf_y = dy/dx
+pdf_y = dy / dx
 
-pdf_x = (values[1:] + values[:-1])/2
+pdf_x = (values[1:] + values[:-1]) / 2
 
 plt.scatter(pdf_x, pdf_y, marker=".")
 plt.title("'Derivative' of the normalised\nCumulative Sum of Occurances of Estimates")
@@ -84,10 +84,14 @@ plt.show()
 # creating bins of unequal size tailored to where the data points actually appear.
 # this avoids the binning artefacts.
 
+
 # %%
 # Fit a normal distribution to the curve
-def normaldist(x, variance, mu):  # defining function to optimise for Polars Series (not numpy arrays)
-    return 1 / np.sqrt(2*np.pi*variance) * ( -(x-mu).pow(2)/(2*variance) ).exp()
+def normaldist(
+    x, variance, mu
+):  # defining function to optimise for Polars Series (not numpy arrays)
+    return 1 / np.sqrt(2 * np.pi * variance) * (-(x - mu).pow(2) / (2 * variance)).exp()
+
 
 popt, pcov = sp.optimize.curve_fit(normaldist, pdf_x, pdf_y, p0=[0.025, np.pi])
 sigma_squared_pdf, mean_pdf = popt
@@ -97,10 +101,17 @@ sigma_pdf = np.sqrt(sigma_squared_pdf)
 print(f"standard deviation = {sigma_pdf}")
 print(f"mean = {mean_pdf}")
 
-plt.title("'Derivative' of Cumulative Distribution Function \n fit to normal distribution function")
+plt.title(
+    "'Derivative' of Cumulative Distribution Function \n fit to normal distribution function"
+)
 plt.xlabel("estimate of $\\mathrm{\\pi}$")
 plt.ylabel("probability density")
-plt.plot(pdf_x, normaldist(pdf_x, sigma_squared_pdf, mean_pdf), label=f"fit, variance = {sigma_squared_pdf:.5},\nmean={mean_pdf:.5}", color="red")
+plt.plot(
+    pdf_x,
+    normaldist(pdf_x, sigma_squared_pdf, mean_pdf),
+    label=f"fit, variance = {sigma_squared_pdf:.5},\nmean={mean_pdf:.5}",
+    color="red",
+)
 plt.axvline(np.pi, label=r"$\pi$", color="green")
 plt.scatter(pdf_x, pdf_y, marker=".", label="data")
 plt.legend()
@@ -113,9 +124,11 @@ cdf_x, cdf_y = pi_estimates.value_counts(parallel=True).sort(by="pi_estimates")
 cdf_y = cdf_y.cum_sum() / N
 # turn what was a frequency into a cumulative sum and then a cumulative distribution (by dividing by N)
 
+
 def normalcdf(x, variance, mu):
     transformed_x = (x - mu) / np.sqrt(variance)
     return sp.stats.norm.cdf(transformed_x)
+
 
 popt, pcov = sp.optimize.curve_fit(normalcdf, cdf_x, cdf_y, p0=[0.025, np.pi])
 sigma_squared_cdf, mean_cdf = popt
@@ -126,12 +139,19 @@ print(f"variance = {sigma_squared_cdf}")
 print(f"standard deviation = {sigma_cdf}")
 print(f"mean = {mean_cdf}")
 
-plt.title("Cumulative Distribution Function \n fit to normal cumulative distribution function")
+plt.title(
+    "Cumulative Distribution Function \n fit to normal cumulative distribution function"
+)
 plt.xlabel("estimate of $\\mathrm{\\pi}$")
 plt.ylabel("cumulative probability density")
 plt.axvline(np.pi, label=r"$\pi$", color="green")
-plt.scatter(cdf_x, cdf_y, marker=".",label="data")
-plt.plot(cdf_x, sp.stats.norm.cdf((cdf_x - mean_cdf)/sigma_cdf), label=f"fit, variance = {sigma_squared_cdf:.5},\nmean={mean_cdf:.5}", color="red")
+plt.scatter(cdf_x, cdf_y, marker=".", label="data")
+plt.plot(
+    cdf_x,
+    sp.stats.norm.cdf((cdf_x - mean_cdf) / sigma_cdf),
+    label=f"fit, variance = {sigma_squared_cdf:.5},\nmean={mean_cdf:.5}",
+    color="red",
+)
 plt.legend()
 plt.show()
 

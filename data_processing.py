@@ -7,13 +7,13 @@ from matplotlib import pyplot as plt
 
 # %%
 def normaldist(x, variance, mu):
-    """Function that reuturns the normal distribution with syntax for `polars.Series` objects
-    
-    Returns the result of the pdf of the normal distribution
+    """Return the normal distribution with syntax for `polars.Series` objects.
+
+    Return the result of the pdf of the normal distribution
     with a mean `mu` and variance `variance`. This function uses
     syntax for polars arrays. It returns the probability density
     of a normal distribution.
-    
+
     Parameters
     ----------
     x : float | array_like
@@ -22,18 +22,22 @@ def normaldist(x, variance, mu):
         The variance of the normal distribution
     mu : float
         The mean of the normal distribution
-    
+
     Returns
     -------
     The probability density of `x`
     """
-    return 1 / np.sqrt(2*np.pi*variance) * np.exp(-np.power((x-mu), 2)/(2*variance))
+    return (
+        1
+        / np.sqrt(2 * np.pi * variance)
+        * np.exp(-np.power((x - mu), 2) / (2 * variance))
+    )
 
 
 def histogram_ish(data, density=True):
-    """Function that returns data points which can be fitted the same way a histogram can.
-    
-    Returns the 'derivative' of the cumulative sum or the
+    """Return data points which can be fitted the same way a histogram can.
+
+    Return the 'derivative' of the cumulative sum or the
     cumulative distribution function. The function is essentially
     taking bins of unequal length in such a way that avoids
     binning artefacts.
@@ -47,9 +51,10 @@ def histogram_ish(data, density=True):
     data : array_like
         Data, in an array-like object
     density : bool
-        if `density=True`, the function will 'differentiate' the cumulative distribution function
-        (instead of the cumulative sum function). `density` is set to True by default
-    
+        if `density=True`, the function will 'differentiate' the cumulative distribution
+        function (instead of the cumulative sum function). `density` is set to True by
+        default.
+
     Returns
     -------
     hist_x : polars.Series
@@ -59,25 +64,29 @@ def histogram_ish(data, density=True):
     """
     data = pl.Series(data)
     values, cumulative_sum = data.value_counts().sort(by="")
-    
+
     cumulative_sum = cumulative_sum.cum_sum()
-    
-    if density: cumulative_sum /= data.describe()["value"][0]  # divide cum_sum_y by number of data points
-                                                               # if density = True
+
+    if density:
+        cumulative_sum /= data.describe()["value"][
+            0
+        ]  # divide cum_sum_y by number of data points
+        # if density = True
     dx = values.diff()[1:]
     dy = cumulative_sum.diff()[1:]
 
-    hist_y = dy/dx
-    hist_x = (values[1:] + values[:-1])/2
+    hist_y = dy / dx
+    hist_x = (values[1:] + values[:-1]) / 2
 
     return hist_x, hist_y
+
 
 def fit_normal(x_data, y_data, start_var, start_mu, plot=False):
     """Fit `data` to a normal probability density function.
 
     This fits given probability density `data` to the normal
     distribution using `scipy.optimise.curve_fit`.
-    
+
     Parameters
     ----------
     x_data : array_like
@@ -99,21 +108,21 @@ def fit_normal(x_data, y_data, start_var, start_mu, plot=False):
     -------
     If `plot` is set to `False`, return:
         `variance, mu, covariance`
-        
+
         Where variance and mu are the final fit parameters
         and covariance is a 2-d array of the covariances
         of the parameters.
-    
+
     If `plot` is set to `True`, return:
         `variance, mu, covariance, ndarray[fig, ax]`
-        
-        where `ndarray[fig, ax]` is a numpy array of the 
+
+        where `ndarray[fig, ax]` is a numpy array of the
         `matplotlib.figure.Figure` and `matplotlib.axes._axes.Axes`
         objects that make the plot.
     """
-    popt, pcov = sp.optimize.curve_fit(normaldist,
-                                       x_data, y_data,
-                                       p0=[start_var, start_mu])
+    popt, pcov = sp.optimize.curve_fit(
+        normaldist, x_data, y_data, p0=[start_var, start_mu]
+    )
     variance, mu = popt
     x_data.sort()
     x = np.linspace(x_data[0], x_data[-1], 100)
@@ -125,4 +134,6 @@ def fit_normal(x_data, y_data, start_var, start_mu, plot=False):
         return variance, mu, pcov, np.array([fig, ax])
     # else:
     return variance, mu, pcov
+
+
 # %%
