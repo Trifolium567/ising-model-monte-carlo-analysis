@@ -800,6 +800,15 @@ wheels = [
 ]
 
 [[package]]
+name = "intel-cmplr-lib-rt"
+version = "2026.3.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/51/42f799e72662f8043320ebd1b7c7decbe4aa70615aa82e1bcb62bcb88e59/intel_cmplr_lib_rt-2026.3.0-py2.py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:d7944986e3484cf12ad2b8a85178fe8ce43fb4df0fc63d2be8068d9ff40931d6", size = 41604009, upload-time = "2026-12-17T09:22:51.729Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/b2/b09583c8a53b1250a8cd6b9f412e114c5943c06e79a7dd1163e25f6806f2/intel_cmplr_lib_rt-2026.3.0-py2.py3-none-win_amd64.whl", hash = "sha256:56e6bdbc2fdfb3c112e08a7aaec22b94129cfe27f29917d6c7a127d5320ffcee", size = 13089146, upload-time = "2026-12-17T09:20:04.576Z" },
+]
+
+[[package]]
 name = "ipykernel"
 version = "7.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -877,6 +886,7 @@ name = "ising-model-monte-carlo-analysis"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "intel-cmplr-lib-rt" },
     { name = "matplotlib" },
     { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -893,6 +903,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "intel-cmplr-lib-rt", specifier = ">=2026.3.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numba", specifier = ">=0.68.1" },
     { name = "numpy", specifier = ">=2.4.6" },
