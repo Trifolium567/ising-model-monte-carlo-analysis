@@ -56,7 +56,7 @@ class IsingSystem:
 
         Parameters
         ----------
-        ndindex : np.ndarray[tuple[int], np.dtype[np.int_]]
+        ndindex : ndarray[tuple[int], dtype[int_]]
             The n-d index in the form of a numpy array.
 
         Returns
@@ -79,7 +79,7 @@ class IsingSystem:
 
         Returns
         -------
-        ndindex : np.ndarray[tuple[int], np.dtype[np.int_]]
+        ndindex : ndarray[tuple[int], dtype[int_]]
             The n-dimentional index, in the form of a numpy array.
         """
         if self.NDIM == 1:
@@ -126,7 +126,7 @@ class IsingSystem:
                 energy += self[index] * self[index + _]
             _[i] = 0
 
-        return energy * -1  # since -1J in hamiltonian  # ty: ignore[invalid-explicit-return]
+        return energy * -1  # since -1J in hamiltonian
 
     def calculate_magnetisation(self) -> np.int_:
         """Return the magnetisation of the system."""
@@ -163,8 +163,8 @@ class IsingSystem:
 
         Returns
         -------
-        r, G(r) : tuple[np.ndarray[tuple[int], np.dtype[np.float64]],
-                        np.ndarray[tuple[int], np.dtype[np.float64]]]
+        r, G(r) : tuple[ndarray[tuple[int], dtype[float64]],
+                        ndarray[tuple[int], dtype[float64]]]
             Where r and G(r) are 1-d numpy arrays of the same length.
         """
         # defined outside the jitclass to make use of numba parallelisation,
@@ -174,7 +174,10 @@ class IsingSystem:
     def metropolis(
             self, temperature: float,
             n: np.int_ | int = 1
-        ) -> np.ndarray[tuple[int, int], np.dtype[np.int_]]:
+        ) -> tuple[
+            np.ndarray[tuple[int, int], np.dtype[np.int_]],
+            np.ndarray[tuple[int], np.dtype[np.int_]],
+        ]:
         """Compute the metropolis algorithm `n` times and return Delta S and Delta E.
 
         The metropolis algorithm:
@@ -205,17 +208,21 @@ class IsingSystem:
 
         Returns
         -------
-        [[Delta_E, Delta_S], ...] : np.ndarray[tuple[int, int], np.dtype[np.int_]]
+        [[Delta_E, Delta_S], ...] : ndarray[tuple[int, int], dtype[int_]]
             The change in spin (Delta_S) and change in energy (Delta_E) in
             the form of the an numpy array of shape (n, 2) with each element being
             the [Delta_E, Delta_S] of each iteration.
+        [index, ...] : ndarray[tuple[int, int], dtype[int_]]
+            The indices of the spins that were flipped in each iteration
         """
         results_array = np.zeros((n, 2), dtype=np.int_)
+        flipped_spin = np.zeros(n, dtype=np.int_)
         for i in range(n):
             while True:
-                index = self.to_ndindex(self.rng.integers(0, self.SIZE - 1))  # ty: ignore[no-matching-overload]
+                flatindex = self.rng.integers(0, self.SIZE)
+                ndindex = self.to_ndindex(flatindex)  # ty: ignore[invalid-argument-type]
 
-                bonds_E = self.check_energy(index)
+                bonds_E = self.check_energy(ndindex)
 
                 # Delta_E = -2 * bonds_E
                 # prob_accept = np.exp(-Delta_E / temperature)
@@ -224,21 +231,25 @@ class IsingSystem:
                     bonds_E < 0 and self.rng.random() <= prob_accept
                 ):
                     bonds_E *= -2
-                    self[index] *= -1  # ty: ignore[invalid-assignment]
+                    self[ndindex] *= -1
                     # change_in_spin = system[index] * 2
                     break
                 # if Delta_E = 0 then loop again
 
             results_array[i, 0] = bonds_E
-            results_array[i, 1] = self[index] * 2
+            results_array[i, 1] = self[ndindex] * 2
+            flipped_spin[i] = flatindex
 
-        return results_array
+        return results_array, flipped_spin
     
     def metropolis_finite(
             self, temperature: np.float64 | float,
             n: np.int_ | int = 1,
             level_of_patience: np.int_ | int = 3,
-        ) -> np.ndarray[tuple[int, int], np.dtype[np.int_]]:
+        ) -> tuple[
+            np.ndarray[tuple[int, int], np.dtype[np.int_]],
+            np.ndarray[tuple[int], np.dtype[np.int_]]
+        ]:
         """Perform `n` iterations of a modified Metropolis algorithm.
 
         This algorithm is designed to increase the acceptance rate
@@ -270,6 +281,8 @@ class IsingSystem:
             The change in spin (Delta_S) and change in energy (Delta_E) in
             the form of the an numpy array of shape (n, 2) with each element being
             the [Delta_E, Delta_S] of each iteration.
+        [index, ...] : ndarray[tuple[int, int], dtype[int_]]
+            The indices of the spins that were flipped in each iteration
 
         See Also
         --------
@@ -281,14 +294,16 @@ class IsingSystem:
         # for looping through the whole grid randomly allows knowing
         # that the whole system has been checked
         results_array = np.zeros((n, 2), dtype=np.int_)
+        flipped_spin = np.zeros(n, dtype=np.int_)
+        
         for i in range(n):
             upindex_is_not_saved = True
             flipped = False
             for _ in range(level_of_patience):
                 for index in self.shuffled_index_array:
-                    index = self.to_ndindex(index)
+                    ndindex = self.to_ndindex(index)
 
-                    bonds_E = self.check_energy(index)
+                    bonds_E = self.check_energy(ndindex)
 
                     # Delta_E = -2 * bonds_E
                     # prob_accept = np.exp(-Delta_E / temperature)
@@ -296,18 +311,19 @@ class IsingSystem:
                     if bonds_E > 0 \
                         or (bonds_E < 0 and self.rng.random() <= prob_accept):
                         bonds_E *= -2
-                        self[index] *= -1  # ty: ignore[invalid-assignment]
+                        self[ndindex] *= -1
                         # change_in_spin = system[*index] * 2
                         flipped = True
                         break
                     elif upindex_is_not_saved:  # and Delta_E <= 0
                         # save index of first one that would go up
                         # or stay the same
-                        upindex = index.copy()
+                        upindex = ndindex.copy()
                         upindex_is_not_saved = False
                 if flipped:
                     results_array[i, 0] = bonds_E
-                    results_array[i, 1] = self[index] * 2
+                    results_array[i, 1] = self[ndindex] * 2
+                    flipped_spin[i] = index
                     break
             else:  # the below code does not execute if the for loop above is broken out
                 #                                        of (i.e. something was flipped)
@@ -321,18 +337,22 @@ class IsingSystem:
                 # (or keep it the same)
                 bonds_E = self.check_energy(upindex)
                 bonds_E *= -2
-                self[upindex] *= -1  # ty: ignore[invalid-assignment]
+                self[upindex] *= -1
                 # change_in_spin = system[index] * 2
                 results_array[i, 0] = bonds_E
                 results_array[i, 1] = self[upindex] * 2
+                flipped_spin[i] = self.to_flatindex(upindex)
 
-        return results_array
+        return results_array, flipped_spin
 
     def metropolis_proportional(
             self,
             temperature: np.float64 | float,
             n: np.int_ | int = 1
-    ) -> np.ndarray[tuple[int, int], np.dtype[np.int_]]:
+    ) -> tuple[
+        np.ndarray[tuple[int, int], np.dtype[np.int_]],
+        np.ndarray[tuple[int], np.dtype[np.int_]]
+    ]:
         """
         Perform `n` iterations of the algorithm described in this function.
 
@@ -363,8 +383,12 @@ class IsingSystem:
             The change in spin (Delta_S) and change in energy (Delta_E) in
             the form of the an numpy array of shape (n, 2) with each element being
             the [Delta_E, Delta_S] of each iteration.
+        [index, ...] : ndarray[tuple[int, int], dtype[int_]]
+            The indices of the spins that were flipped in each iteration
         """
         results_array = np.zeros((n, 2), dtype=np.int_)
+        flipped_spin = np.zeros(n, dtype=np.int_)
+
         Delta_E_array = np.zeros(self.SIZE, dtype=np.int_)
         for j in range(self.SIZE):
             Delta_E_array[j] = self.check_energy(self.to_ndindex(j))
@@ -390,6 +414,7 @@ class IsingSystem:
             n_Delta_E_greater_zero[j] = len(Delta_E_group)
             Delta_E_group = nblist(Delta_E_group)
             Delta_E_greater_zero_groups.append(Delta_E_group)
+
         for i in range(n):
             # calculate probability of choosing each group
             Y = n_Delta_E_greater_zero * np.exp(- Delta_E_greater_zero_values 
@@ -405,8 +430,13 @@ class IsingSystem:
 
             # if the picked group is one corresponding to a probability that is equal to
             # zero, then the desired group is the one before it.
-            if picked_group in np.nonzero(group_probabilities == 0)[0]:
-                picked_group -= 1
+            zero_prob_groups = np.nonzero(group_probabilities == 0)[0]
+            lowest_zero_prob_group = np.min(zero_prob_groups)
+            for i in range(n_groups - 1):
+                if picked_group == lowest_zero_prob_group:
+                    break
+                elif picked_group in zero_prob_groups:
+                    picked_group -= 1
 
             if picked_group == n_groups:
                 # this means Delta E < 0 chosen
@@ -415,8 +445,10 @@ class IsingSystem:
                 flat_sysindex: int = Delta_E_less_zero_group[group_index]  # ty: ignore[invalid-argument-type]
                 self.system_array[flat_sysindex] *= -1  # flip
                 Delta_E = Delta_E_array[flat_sysindex]  # Delta_E for previous spin
+
                 results_array[i, 0] = Delta_E
                 results_array[i, 1] = 2 * self.system_array[flat_sysindex]
+                flipped_spin[i] = flat_sysindex
 
                 # recalculate and reassign groups for: less than zero, greater than zero
                 # do not need to consider for Delta E == 0 since if a spin is flipped at
@@ -436,13 +468,14 @@ class IsingSystem:
                 n_Delta_E_greater_zero[new_group] += 1
             else:  # a Delta E > 0 group was picked
                 # flip the corresponding spin
-                group_index = self.rng.integers(0, n_Delta_E_greater_zero[picked_group])  # ty: ignore[invalid-argument-type]
+                group_index = self.rng.integers(0, n_Delta_E_greater_zero[picked_group])
                 flat_sysindex = Delta_E_greater_zero_groups[picked_group][group_index]
                 self.system_array[flat_sysindex] *= -1
                 Delta_E = Delta_E_array[flat_sysindex]
 
                 results_array[i, 0] = Delta_E
                 results_array[i, 1] = 2 * self.system_array[flat_sysindex]
+                flipped_spin[i] = flat_sysindex
 
                 # recalculate and reassign groups for: less than zero, greater than zero
                 # do not need to consider for Delta E == 0 since if a spin is flipped at
@@ -457,7 +490,7 @@ class IsingSystem:
                 # update the values used to calculate the probability for flipped spin
                 Delta_E_array[flat_sysindex] *= -1
 
-                n_Delta_E_greater_zero[picked_group] -= 1  # ty: ignore[invalid-argument-type]
+                n_Delta_E_greater_zero[picked_group] -= 1
                 n_Delta_E_less_zero += 1
 
             # reassign groups / update values for the adjacent spins
@@ -515,7 +548,7 @@ class IsingSystem:
 
                 _[j] = 0
 
-        return results_array
+        return results_array, flipped_spin
 
 
 @nb.jit(parallel=True)
@@ -525,7 +558,7 @@ def _parallelised_corelation_function(
         np.ndarray[tuple[int], np.dtype[np.float64]],
         np.ndarray[tuple[int], np.dtype[np.float64]]
     ]:
-    index0, index1 = np.triu_indices(isingsystem.SIZE, 1)  # find unique combinations
+    index0, index1 = np.triu_indices(isingsystem.SIZE, 1)  # find unique combinations  # ty: ignore[invalid-argument-type]
     n_combinations = len(index0)
     G_raw = np.zeros(n_combinations)  # initialise empty arrays
     r_raw = np.zeros(n_combinations)
@@ -533,7 +566,7 @@ def _parallelised_corelation_function(
         j = index0[i]
         k = index1[i]
         # find the vector from one point to another
-        vector = isingsystem.to_ndindex(j) - isingsystem.to_ndindex(k)
+        vector = isingsystem.to_ndindex(j) - isingsystem.to_ndindex(k)  # ty: ignore[invalid-argument-type]
         r = 0
         # take length^2 of shortest equivalent vector (periodic boundary conditions)
         for l in range(isingsystem.NDIM):  # ruff: ignore[ambiguous-variable-name]
