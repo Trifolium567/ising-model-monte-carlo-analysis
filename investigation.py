@@ -348,6 +348,7 @@ for T in T_array:
     points = 100
     # allow the system to go to equilibrium
     compute_n_times(system_2d, T, rng, ising_model_setup.metropolis_checkall, 3, size)
+    
     # compute `size` times between recordings so that
     # one recording is not correlated to the next
     E_array, M_array, r_array, G_values = compute_n_times(
@@ -441,6 +442,7 @@ for T in T_array:
     points = 200
     # allow the system to go to equilibrium
     compute_n_times(system_2d, T, rng, ising_model_setup.metropolis_checkall, 30, size)
+    
     # compute `size` times between recordings so that
     # one recording is not correlated to the next
     E_array, M_array, r_array, G_values = compute_n_times(
