@@ -153,7 +153,7 @@ class IsingSystem:
         # which is not supported for a jitclass yet.
         return Delta_E  # ty: ignore[invalid-explicit-return]
 
-    def spatial_corelation(self) -> tuple[
+    def spatial_correlation(self) -> tuple[
         np.ndarray[tuple[int], np.dtype[np.float64]],
         np.ndarray[tuple[int], np.dtype[np.float64]]
     ]:
@@ -169,7 +169,7 @@ class IsingSystem:
         """
         # defined outside the jitclass to make use of numba parallelisation,
         # which is not supported for a jitclass yet.
-        return _parallelised_corelation_function(self)
+        return _parallelised_correlation_function(self)
 
     def metropolis(
             self, temperature: float,
@@ -423,7 +423,11 @@ class IsingSystem:
 
             group_probabilities = Y / denominator
 
+            key = np.argsort(group_probabilities)
             # pick value
+            group_probabilities.sort()
+            # sorting the array and figuring out the desired value from
+            # the key makes the function more robust to floating point errors.
             group_bounds = np.cumsum(group_probabilities)
             check_value = self.rng.random()
             picked_group = np.count_nonzero(check_value > group_bounds)
@@ -431,12 +435,8 @@ class IsingSystem:
             # if the picked group is one corresponding to a probability that is equal to
             # zero, then the desired group is the one before it.
             zero_prob_groups = np.nonzero(group_probabilities == 0)[0]
-            lowest_zero_prob_group = np.min(zero_prob_groups)
-            for i in range(n_groups - 1):
-                if picked_group == lowest_zero_prob_group:
-                    break
-                elif picked_group in zero_prob_groups:
-                    picked_group -= 1
+            while picked_group in zero_prob_groups:
+                picked_group -= 1
 
             if picked_group == n_groups:
                 # this means Delta E < 0 chosen
@@ -467,6 +467,8 @@ class IsingSystem:
                 n_Delta_E_less_zero -= 1
                 n_Delta_E_greater_zero[new_group] += 1
             else:  # a Delta E > 0 group was picked
+                # get the actual picked group
+                picked_group = key[picked_group]
                 # flip the corresponding spin
                 group_index = self.rng.integers(0, n_Delta_E_greater_zero[picked_group])
                 flat_sysindex = Delta_E_greater_zero_groups[picked_group][group_index]
@@ -552,7 +554,7 @@ class IsingSystem:
 
 
 @nb.jit(parallel=True)
-def _parallelised_corelation_function(
+def _parallelised_correlation_function(
         isingsystem: IsingSystem
     ) -> tuple[
         np.ndarray[tuple[int], np.dtype[np.float64]],
@@ -566,7 +568,7 @@ def _parallelised_corelation_function(
         j = index0[i]
         k = index1[i]
         # find the vector from one point to another
-        vector = isingsystem.to_ndindex(j) - isingsystem.to_ndindex(k)  # ty: ignore[invalid-argument-type]
+        vector = isingsystem.to_ndindex(j) - isingsystem.to_ndindex(k)
         r = 0
         # take length^2 of shortest equivalent vector (periodic boundary conditions)
         for l in range(isingsystem.NDIM):  # ruff: ignore[ambiguous-variable-name]
